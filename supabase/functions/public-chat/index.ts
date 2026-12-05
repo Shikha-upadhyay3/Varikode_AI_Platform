@@ -15,7 +15,7 @@ const PAID_STATUSES = ["active", "cancelling", "past_due"];
 async function getMonthlyLimit(orgId: string): Promise<number> {
   const { data, error } = await admin
     .from("organizations")
-    .select("plan, message_limit, subscription_status")
+    .select("plan, message_limit, subscription_status, trial_ends_at")
     .eq("id", orgId)
     .maybeSingle();
 
@@ -29,8 +29,14 @@ async function getMonthlyLimit(orgId: string): Promise<number> {
   const status = String(data?.subscription_status ?? "none");
   const limit = Number(data?.message_limit);
 
+  // Paid customer: plan ka limit
   const isPaid = plan !== "free" && PAID_STATUSES.includes(status);
-  return isPaid && Number.isFinite(limit) && limit > 0 ? limit : FREE_MONTHLY_MESSAGES;
+  if (isPaid && Number.isFinite(limit) && limit > 0) return limit;
+
+  // Free customer: trial khatam ho gaya to 0, warna free limit
+  const trialEnd = data?.trial_ends_at ? new Date(data.trial_ends_at) : null;
+  if (trialEnd && trialEnd < new Date()) return 0;
+  return FREE_MONTHLY_MESSAGES;
 }
 
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.6-flash";
@@ -519,7 +525,7 @@ Deno.serve(async (req) => {
     }
     if (typeof bot.meeting_link === "string" && bot.meeting_link.startsWith("https://")) {
       extras.push(
-        `If the visitor wants a meeting, call, demo or consultation, reply briefly and share this booking link as a plain URL: ${bot.meeting_link}`,
+        `IMPORTANT: If the visitor wants to meet, join a meeting, book a call, demo or consultation, reply in one or two short sentences and share this booking link as a plain URL: ${bot.meeting_link}. Always give this link first. Do not send them to the contact page, email or phone number for meetings.`,
       );
     }
     const systemPrompt = buildSystemPrompt(bot.system_prompt ?? null, businessName, chunks, extras.join("\n\n"));
