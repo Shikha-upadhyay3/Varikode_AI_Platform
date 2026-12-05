@@ -36,10 +36,10 @@ const messagesFor = (usd) =>
   Math.floor((usd * (1 - TARGET_MARGIN)) / COST_PER_REPLY_USD / ROUND_DOWN_TO) * ROUND_DOWN_TO;
 
 export const PLANS = [
-  { id: "free", name: "Free", price: { USD: 0 }, messages: FREE_MESSAGES },
-  { id: "starter", name: "Starter", price: { USD: 1 }, messages: messagesFor(1) },
-  { id: "growth", name: "Growth", price: { USD: 2 }, messages: messagesFor(2) },
-  { id: "scale", name: "Scale", price: { USD: 3 }, messages: messagesFor(3) },
+  { id: "free", name: "Free", price: { USD: 0 }, messages: FREE_MESSAGES, trialDays: 7 },
+  { id: "starter", name: "Starter", price: { USD: 15 }, messages: messagesFor(15) },
+  { id: "growth", name: "Growth", price: { USD: 40 }, messages: messagesFor(40) },
+  { id: "scale", name: "Scale", price: { USD: 99 }, messages: messagesFor(99) },
   { id: "enterprise", name: "Enterprise", custom: true },
 ];
 
@@ -78,7 +78,13 @@ const count = (v, one, many) => `${n(v)} ${v === 1 ? one : many}`;
 // Lists only the limits that are defined for the plan.
 export function planFeatures(plan) {
   const out = [];
-  if (plan.messages != null) out.push(`${n(plan.messages)} messages per month`);
+  if (plan.messages != null) {
+    out.push(
+      plan.trialDays
+        ? `${n(plan.messages)} messages in your ${plan.trialDays}-day free trial`
+        : `${n(plan.messages)} messages per month`,
+    );
+  }
   if (plan.chatbots != null) out.push(count(plan.chatbots, "chatbot", "chatbots"));
   if (plan.knowledgeSources != null) out.push(count(plan.knowledgeSources, "knowledge source", "knowledge sources"));
   if (plan.teamMembers != null) out.push(count(plan.teamMembers, "team member", "team members"));
