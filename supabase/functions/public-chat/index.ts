@@ -226,7 +226,7 @@ async function retrieveKnowledge(botId: string, botName: string, question: strin
   }
 }
 
-function buildSystemPrompt(base: string | null, businessName: string, chunks: Chunk[]): string {
+function buildSystemPrompt(base: string | null, businessName: string, chunks: Chunk[], extra = ""): string {
   const parts: string[] = [];
   if (base) parts.push(base);
 
@@ -262,6 +262,7 @@ function buildSystemPrompt(base: string | null, businessName: string, chunks: Ch
         `You have no reference material for this message. If the user asks about the business's products, services, technology, pricing, policies or company details, say you don't have that information right now and suggest contacting the business. Never guess, and never describe the business from general knowledge.`,
     );
   }
+  if (extra) parts.push(extra);
   return parts.join("\n\n");
 }
 
@@ -305,6 +306,12 @@ Deno.serve(async (req) => {
       "This assistant has reached its message limit for now. Please contact the website owner.";
 
     if (body?.action === "config") {
+      const httpsOnly = (u: unknown) => (typeof u === "string" && u.startsWith("https://") ? u : null);
+      const { data: prods } = await admin.from("chatbot_products")
+        .select("title, price, image_url, product_url")
+        .eq("chatbot_id", bot.id).eq("is_active", true)
+        .order("sort_order", { ascending: true }).order("created_at", { ascending: true })
+        .limit(10);
       return json(200, {
         name: bot.name,
         welcomeMessage: bot.welcome_message ?? "Hi! How can I help you today?",
@@ -313,6 +320,14 @@ Deno.serve(async (req) => {
         collectLeads: bot.collect_leads === true,
         // The widget can use this to show a notice instead of the input box
         creditsExhausted: await isOutOfCredits(),
+        quickReplies: Array.isArray(bot.suggested_questions) ? bot.suggested_questions.slice(0, 6) : [],
+        meetingLink: httpsOnly(bot.meeting_link),
+        products: (prods ?? []).map((p) => ({
+          title: p.title,
+          price: p.price ?? "",
+          imageUrl: httpsOnly(p.image_url),
+          productUrl: httpsOnly(p.product_url),
+        })),
       });
     }
 
@@ -482,7 +497,24 @@ Deno.serve(async (req) => {
 
     const [chunks, orgName] = await Promise.all([knowledgePromise, businessNamePromise]);
     const businessName = orgName ?? String(bot.name ?? "this business");
-    const systemPrompt = buildSystemPrompt(bot.system_prompt ?? null, businessName, chunks);
+    const { data: prodRows } = await admin.from("chatbot_products")
+      .select("title, price, product_url, description")
+      .eq("chatbot_id", bot.id).eq("is_active", true).limit(20);
+    const extras: string[] = [];
+    if (prodRows && prodRows.length > 0) {
+      const lines = prodRows.map((p) =>
+        `- ${p.title}${p.price ? ` (${p.price})` : ""}${p.description ? `: ${String(p.description).slice(0, 200)}` : ""}${p.product_url ? ` | ${p.product_url}` : ""}`
+      ).join("\n");
+      extras.push(
+        `Products listed by the business (reliable information, you may use it even without reference material, and you may share these links):\n${lines}`,
+      );
+    }
+    if (typeof bot.meeting_link === "string" && bot.meeting_link.startsWith("https://")) {
+      extras.push(
+        `If the visitor wants a meeting, call, demo or consultation, reply briefly and share this booking link as a plain URL: ${bot.meeting_link}`,
+      );
+    }
+    const systemPrompt = buildSystemPrompt(bot.system_prompt ?? null, businessName, chunks, extras.join("\n\n"));
 
     let res: Response;
     try {

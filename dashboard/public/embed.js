@@ -305,6 +305,15 @@
       '.vm.live{animation:pl 1.4s infinite}' +
       '@keyframes pl{50%{box-shadow:0 0 0 14px ' + rgba(accent, 0.15) + ',0 0 40px ' + glow + '}}' +
 
+      '.prods{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}' +
+      '.prods::-webkit-scrollbar{display:none}' +
+      '.pc{flex:0 0 150px;border:1px solid #2c2c38;background:#1f1f27;border-radius:16px;overflow:hidden;text-decoration:none;color:#f1f0f7;display:flex;flex-direction:column;transition:border-color .2s,transform .15s}' +
+      '.pc[href]:hover{border-color:' + accent + ';transform:translateY(-2px)}' +
+      '.pc img{width:100%;height:110px;object-fit:cover;display:block;background:#0f0f16}' +
+      '.pc .pt{padding:8px 10px 2px;font-size:12.5px;font-weight:600;line-height:1.3}' +
+      '.pc .pp{padding:0 10px 10px;font-size:12px;color:' + accent + '}' +
+      '.mt{display:flex;margin-left:36px}' +
+      '.mt a{display:inline-block;padding:10px 16px;border-radius:14px;background:' + grad + ';color:' + fg + ';font-weight:600;font-size:13.5px;text-decoration:none;box-shadow:0 6px 18px ' + rgba(accent, 0.3) + '}' +
       '@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}' +
       /* phones */
       '@media (max-width:480px){.box{left:12px;right:12px;width:auto;max-width:none;bottom:92px;height:calc(100vh - 112px);max-height:none}.btn{right:14px;bottom:14px}}';
@@ -561,7 +570,41 @@
       if (ts) col.insertBefore(bar, ts); else col.appendChild(bar);
     }
 
+    function addProducts() {
+      var list = Array.isArray(cfg.products) ? cfg.products : [];
+      if (!list.length) return;
+      var wrap = document.createElement("div");
+      wrap.className = "prods";
+      list.forEach(function (p) {
+        var a = document.createElement("a");
+        a.className = "pc";
+        if (/^https:\/\//i.test(p.productUrl || "")) { a.href = p.productUrl; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+        if (/^https:\/\//i.test(p.imageUrl || "")) { var im = new Image(); im.alt = ""; im.src = p.imageUrl; a.appendChild(im); }
+        var t = document.createElement("div"); t.className = "pt"; t.textContent = String(p.title || "").slice(0, 80);
+        a.appendChild(t);
+        if (p.price) { var pp = document.createElement("div"); pp.className = "pp"; pp.textContent = String(p.price).slice(0, 30); a.appendChild(pp); }
+        wrap.appendChild(a);
+      });
+      msgs.appendChild(wrap);
+      scrollDown();
+    }
+
+    var MEET_RE = /\b(meeting|meet|call|demo|appointment|schedule|book|booking|consultation)\b/i;
+    function addMeeting() {
+      if (!/^https:\/\//i.test(cfg.meetingLink || "")) return;
+      var d = document.createElement("div");
+      d.className = "mt";
+      var a = document.createElement("a");
+      a.href = cfg.meetingLink; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = "\uD83D\uDCC5 Book a meeting";
+      d.appendChild(a);
+      msgs.appendChild(d);
+      scrollDown();
+    }
+
     add(welcome, "a");
+    addProducts();
+    addMeeting();
 
     // If the monthly AI replies are already used up, tell the visitor right away.
     // The input stays enabled on purpose: a conversation handled by a human team
@@ -733,6 +776,7 @@
       seen = {}; lastRegen = null; lastUserText = "";
       msgs.innerHTML = "";
       add(welcome, "a");
+      addProducts();
       if (cfg.creditsExhausted === true) add(CREDITS_TEXT, "a notice");
       if (quick.length) chipsEl.classList.add("show");
     };
@@ -821,6 +865,7 @@
         if (handoff && !got) rowOf(bot).remove();
         if (!finished) throw new Error("The connection was interrupted. Please try again.");
         if (got) addActions(bot, true);
+        if (got && MEET_RE.test(text)) addMeeting();
       } catch (e) {
         acc = "";
         rowOf(bot).remove(); // remove the partial answer (the server did not save it either)
