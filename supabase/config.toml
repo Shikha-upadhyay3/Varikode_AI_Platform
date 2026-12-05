@@ -435,3 +435,16 @@ entrypoint = "./functions/public-chat/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/public-chat/*.html" ]
+
+# Add this to the end of Supabase/config.toml (we handle the auth check ourselves within the function)
+[functions.create-subscription]
+verify_jwt = false
+
+[functions.verify-payment]
+verify_jwt = false
+
+[functions.webhook]
+verify_jwt = false
+
+[functions.cancel-subscription]
+verify_jwt = false
