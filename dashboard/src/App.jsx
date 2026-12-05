@@ -643,6 +643,7 @@ function Sidebar({ active, setActive, open, close }) {
     { id: "Overview", icon: "grid" },
     { id: "Chatbots", icon: "bot" },
     { id: "Knowledge sources", icon: "book" },
+    { id: "Chatbot setup", icon: "sliders" },
     { id: "Embed center", icon: "code" },
     { id: "Leads", label: "Chat list", icon: "chat" },
   ];
@@ -807,6 +808,7 @@ const SEARCH_ITEMS = [
   { label: "Overview", hint: "Dashboard and statistics", page: "Overview" },
   { label: "Chatbots", hint: "Create and manage your chatbot", page: "Chatbots" },
   { label: "Knowledge sources", hint: "Documents and websites", page: "Knowledge sources" },
+  { label: "Chatbot setup", hint: "Questions, meeting link and products", page: "Chatbot setup" },
   { label: "Embed center", hint: "Get the website embed code", page: "Embed center" },
   { label: "Chat list", hint: "Visitor chats and leads", page: "Leads" },
   { label: "Pricing and plans", hint: "Upgrade your plan", page: "Pricing" },
@@ -1843,15 +1845,6 @@ function ChatbotManagement() {
               Ask visitors for name, email and phone before chatting (all optional)
             </label>
 
-            {editing && (
-              <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.1)" }}>
-                <ChatbotExtras
-                  key={editing.id}
-                  chatbot={chatbots.find((c) => c.id === editing.id) || editing}
-                />
-              </div>
-            )}
-
             {formError && <p className="modal-error" role="alert">{formError}</p>}
 
             <div className="modal-actions">
@@ -2395,6 +2388,7 @@ const MOBILE_LINKS = [
   { id: "Overview", icon: "grid" },
   { id: "Chatbots", icon: "bot" },
   { id: "Knowledge sources", icon: "book" },
+  { id: "Chatbot setup", icon: "sliders" },
   { id: "Embed center", icon: "code" },
   { id: "Leads", label: "Chat list", icon: "chat" },
 ];
@@ -2455,6 +2449,57 @@ function MobileTabs({ active, setActive }) {
           </button>
         ))}
       </nav>
+    </>
+  );
+}
+
+function ChatbotSetupPage() {
+  const { organization } = useWorkspaceMembership();
+  const [bot, setBot] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (!organization?.id) return;
+    supabase
+      .from("chatbots")
+      .select("id, organization_id, name, suggested_questions, meeting_link")
+      .eq("organization_id", organization.id)
+      .limit(1)
+      .then(({ data, error }) => {
+        if (error) setErr(error.message);
+        else setBot(data?.[0] ?? null);
+        setLoading(false);
+      });
+  }, [organization?.id]);
+
+  return (
+    <>
+      <Topbar title="Chatbot setup" />
+      <main className="main-content">
+        <section className="welcome-row">
+          <div>
+            <div className="eyebrow"><span className="status-dot" /> OPTIONAL</div>
+            <h1>Chatbot setup</h1>
+            <p className="welcome-subtitle">
+              Add suggested questions, a meeting link and products if you want. All of these are optional.
+            </p>
+          </div>
+        </section>
+        {loading && <p>Loading…</p>}
+        {err && <p className="notice error">{err}</p>}
+        {!loading && !bot && !err && (
+          <article className="panel chatbot-empty">
+            <strong>Create a chatbot first</strong>
+            <p>Go to Chatbots and create your assistant, then come back here.</p>
+          </article>
+        )}
+        {bot && (
+          <article className="panel" style={{ padding: 24 }}>
+            <ChatbotExtras key={bot.id} chatbot={bot} />
+          </article>
+        )}
+      </main>
     </>
   );
 }
@@ -2551,6 +2596,7 @@ export default function App() {
         {active === "Leads" && <LeadsPage />}
         {active === "Assistant settings" && <AssistantSettings assistant={assistant} onSave={saveAssistant} />}
         {active === "Knowledge sources" && <KnowledgeSourcesPage />}
+        {active === "Chatbot setup" && <ChatbotSetupPage />}
         {active === "Pricing" && (
           <>
             <Topbar title="Pricing" />
@@ -2572,7 +2618,7 @@ export default function App() {
 />
           </>
         )}
-        {active !== "Chatbots" && active !== "Knowledge sources" && active !== "Chats" && active !== "Leads" && active !== "Assistant settings" && active !== "Pricing" && <Overview active={active} setActive={setActive} />}
+        {active !== "Chatbots" && active !== "Knowledge sources" && active !== "Chatbot setup" && active !== "Chats" && active !== "Leads" && active !== "Assistant settings" && active !== "Pricing" && <Overview active={active} setActive={setActive} />}
 
       </div>
       {active !== "Pricing" && (
