@@ -13,6 +13,7 @@ import UsageCard from "./components/billing/UsageCard";
 import PricingPage from "./components/billing/PricingPage";
 import { getPlan } from "./config/plans";
 import CreditsBanner from "./CreditsBanner";
+import ChatbotExtras from "./ChatbotExtras";
 
 function Icon({ name, size = 18 }) {
   const paths = {
@@ -67,7 +68,7 @@ function formatDate(value) {
 }
 
 const CHATBOT_COLUMNS =
-  "id, organization_id, name, description, welcome_message, theme, status, created_at, updated_at, logo_url, collect_leads";
+  "id, organization_id, name, description, welcome_message, theme, status, created_at, updated_at, logo_url, collect_leads, suggested_questions, meeting_link";
 const LOGO_BUCKET = "chatbot-logos";
 
 async function uploadChatbotLogo(chatbotId, file) {
@@ -1841,6 +1842,15 @@ function ChatbotManagement() {
               />
               Ask visitors for name, email and phone before chatting (all optional)
             </label>
+
+            {editing && (
+              <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.1)" }}>
+                <ChatbotExtras
+                  key={editing.id}
+                  chatbot={chatbots.find((c) => c.id === editing.id) || editing}
+                />
+              </div>
+            )}
 
             {formError && <p className="modal-error" role="alert">{formError}</p>}
 
