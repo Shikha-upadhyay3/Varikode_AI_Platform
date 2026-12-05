@@ -9,20 +9,28 @@ const HUMAN_ACTIVE_MINUTES = 15;
 // Change it without redeploying code by setting the FREE_MONTHLY_MESSAGES secret.
 const FREE_MONTHLY_MESSAGES = Number(Deno.env.get("FREE_MONTHLY_MESSAGES") ?? "50");
 
-const PLAN_LIMITS: Record<string, number> = {
-  free: FREE_MONTHLY_MESSAGES,
-  starter: 650,
-  growth: 2200,
-  scale: 6050,
-};
+// Subscription states in which the paid limit still applies
+const PAID_STATUSES = ["active", "cancelling", "past_due"];
 
 async function getMonthlyLimit(orgId: string): Promise<number> {
-  const { data } = await admin.from("organizations")
-    .select("plan, subscription_end_date").eq("id", orgId).maybeSingle();
+  const { data, error } = await admin
+    .from("organizations")
+    .select("plan, message_limit, subscription_status")
+    .eq("id", orgId)
+    .maybeSingle();
+
+  if (error) {
+    // Fail safe: if the plan cannot be read, fall back to the free allowance
+    console.error("Plan lookup failed:", error.message);
+    return FREE_MONTHLY_MESSAGES;
+  }
+
   const plan = String(data?.plan ?? "free");
-  const expired = data?.subscription_end_date && new Date(data.subscription_end_date) < new Date();
-  if (plan === "free" || expired) return PLAN_LIMITS.free;
-  return PLAN_LIMITS[plan] ?? PLAN_LIMITS.free;
+  const status = String(data?.subscription_status ?? "none");
+  const limit = Number(data?.message_limit);
+
+  const isPaid = plan !== "free" && PAID_STATUSES.includes(status);
+  return isPaid && Number.isFinite(limit) && limit > 0 ? limit : FREE_MONTHLY_MESSAGES;
 }
 
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.6-flash";

@@ -24,6 +24,8 @@
   var statusAttr = script.getAttribute("data-status");       // e.g. "Online • Happy to help!"
   var quickAttr = script.getAttribute("data-quick-replies"); // e.g. "Shopify|WordPress|SEO"
   var voiceLangAttr = script.getAttribute("data-voice-lang"); // optional, e.g. "hi-IN" (default: visitor's browser language)
+  var modeAttr = script.getAttribute("data-mode");           // optional: "light" or "dark" (default: dark)
+  var placeholderAttr = script.getAttribute("data-placeholder"); // optional input placeholder
   if (colorAttr && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(colorAttr)) colorAttr = null;
   if (!botKey || !API) {
     console.error("Chatbot: data-bot-key and data-api are required");
@@ -53,7 +55,7 @@
     return (r * 299 + g * 587 + b * 114) / 1000;
   }
 
-  // Light color par dark text, dark color par white text
+  // Dark text on a light color, white text on a dark color
   function textOn(hex) { return lum(hex) > 160 ? "#0f172a" : "#fff"; }
 
   // amt < 0 : darker (towards black), amt > 0 : lighter (towards white)
@@ -74,7 +76,7 @@
 
   function parseQuick(s) {
     return (s || "").split("|").map(function (x) { return x.trim(); })
-      .filter(Boolean).slice(0, 6).map(function (x) { return x.slice(0, 40); });
+      .filter(Boolean).slice(0, 6).map(function (x) { return x.slice(0, 80); });
   }
 
   function uuid() {
@@ -136,7 +138,6 @@
   var ICON_STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5c.9 5.6 4.9 9.6 10.5 10.5-5.6.9-9.6 4.9-10.5 10.5-.9-5.6-4.9-9.6-10.5-10.5C7.1 11.1 11.1 7.1 12 1.5z"/></svg>';
   var ICON_USER = SVG_OPEN + '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
   var ICON_SEND = SVG_OPEN + '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>';
-  var ICON_ARROW = SVG_OPEN + '<path d="M7 17 17 7M8 7h9v9"/></svg>';
   var P = {
     copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
     like: '<path d="M7 11v9H4v-9zM7 11l4-8c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 0 1 2 2.3l-1 6.5A2 2 0 0 1 17.5 20H7"/>',
@@ -147,7 +148,11 @@
     reset: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     clip: '<path d="M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5"/>',
-    wave: '<path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 11v2"/>'
+    wave: '<path d="M4 10v4M8 6v12M12 3v18M16 8v8M20 11v2"/>',
+    expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    shrink: '<path d="M20 10h-6V4M4 14h6v6M14 10l7-7M3 21l7-7"/>',
+    minus: '<path d="M5 12h14"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'
   };
   function ico(k) { return SVG_OPEN + P[k] + "</svg>"; }
 
@@ -158,13 +163,25 @@
     var title = titleAttr || cfg.name || "Chat with us";
     var subtitle = subtitleAttr || "Your AI Guide & Support";
     var statusText = statusAttr || "Online \u2022 Happy to help!";
+    var placeholder = placeholderAttr || "Ask anything...";
+
+    // Light or dark surface. Dark is the default, so existing installs look the same.
+    var light = (modeAttr || cfg.mode) === "light";
 
     // Everything below is derived from the ONE brand color chosen in the dashboard
     var color = colorAttr || resolveColor(cfg.theme);
     var fg = textOn(color);
-    var accent = lum(color) < 110 ? adjust(color, 0.5) : color; // readable on dark surfaces
+    // "accent" is the brand color adjusted so it stays readable on the chosen surface
+    var accent = light
+      ? (lum(color) > 170 ? adjust(color, -0.4) : color)
+      : (lum(color) < 110 ? adjust(color, 0.5) : color);
     var grad = "linear-gradient(135deg," + adjust(color, 0.1) + "," + color + " 55%," + adjust(color, -0.14) + ")";
-    var glow = rgba(accent, 0.45);
+    var glow = rgba(accent, light ? 0.3 : 0.45);
+
+    // Surface colors (CSS variables, so the whole widget switches with one set)
+    var T = light
+      ? { bg: "#ffffff", surface: "#f3f4f6", field: "#ffffff", border: "#e5e7eb", border2: "#d1d5db", text: "#111827", muted: "#6b7280", icon: "#4b5563", hover: "rgba(0,0,0,.06)", ts: "#9ca3af", launcher: "#ffffff", img: "#f3f4f6", av: "#ffffff", usav: "#e5e7eb", usavfg: "#4b5563", errfg: "#b91c1c", notefg: "#92400e", shadow: "0 24px 60px rgba(15,23,42,.22)", scroll: "#cbd5e1" }
+      : { bg: "#08080c", surface: "#1f1f27", field: "#0d0d13", border: "#2c2c38", border2: "#3a3a48", text: "#f1f0f7", muted: "#8d8aa0", icon: "#d8d3e6", hover: "rgba(255,255,255,.12)", ts: "#6f6f86", launcher: "#0b0b10", img: "#0f0f16", av: "#0f0f16", usav: "#23232d", usavfg: "#b9b4cc", errfg: "#fca5a5", notefg: "#fcd34d", shadow: "0 24px 60px rgba(0,0,0,.55)", scroll: "#3a3a48" };
 
     var welcome = cfg.welcomeMessage || "Hi! How can I help you today?";
     var logoUrl = typeof cfg.logoUrl === "string" && /^https:\/\//i.test(cfg.logoUrl) ? cfg.logoUrl : "";
@@ -175,7 +192,7 @@
       quick = cfg.quickReplies
         .filter(function (x) { return typeof x === "string" && x.trim(); })
         .slice(0, 6)
-        .map(function (x) { return x.trim().slice(0, 40); });
+        .map(function (x) { return x.trim().slice(0, 80); });
     }
 
     // Shown to visitors when the website owner has used up the monthly AI replies.
@@ -190,109 +207,116 @@
 
     var css =
       ':host{all:initial}' +
+      ':host{--bg:' + T.bg + ';--surface:' + T.surface + ';--field:' + T.field + ';--border:' + T.border + ';--border2:' + T.border2 +
+        ';--text:' + T.text + ';--muted:' + T.muted + ';--icon:' + T.icon + ';--hover:' + T.hover + ';--ts:' + T.ts +
+        ';--launcher:' + T.launcher + ';--img:' + T.img + ';--av:' + T.av + ';--usav:' + T.usav + ';--usavfg:' + T.usavfg +
+        ';--errfg:' + T.errfg + ';--notefg:' + T.notefg + ';--scroll:' + T.scroll + ';--accent:' + accent + '}' +
       '*{box-sizing:border-box}' +
       'button{font-family:inherit}' +
-      '.ib{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:#d8d3e6;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:0 0 auto;transition:background .2s}' +
-      '.ib:hover{background:rgba(255,255,255,.12)}' +
+      '.ib{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--icon);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex:0 0 auto;transition:background .2s}' +
+      '.ib:hover{background:var(--hover)}' +
       '.ib svg{width:20px;height:20px}' +
-      '.ib:focus-visible,.chip:focus-visible,.btn:focus-visible,.vm:focus-visible,button.send:focus-visible,.go:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}' +
+      '.ib:focus-visible,.chip:focus-visible,.btn:focus-visible,.vm:focus-visible,button.send:focus-visible,.go:focus-visible,.pc:focus-visible,.mt a:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}' +
 
       /* launcher button (gradient ring + logo) */
       '.btn{position:fixed;bottom:20px;right:20px;width:64px;height:64px;border-radius:50%;border:0;padding:3px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:' + grad + ';color:' + accent + ';cursor:pointer;box-shadow:0 8px 28px ' + glow + ';z-index:2147483647;transition:transform .15s}' +
-      '.btn::before{content:"";position:absolute;inset:3px;border-radius:50%;background:#0b0b10}' +
+      '.btn::before{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--launcher)}' +
       '.btn:hover{transform:scale(1.07)}' +
       '.btn svg{position:relative;width:30px;height:30px}' +
       '.btn img{position:relative;width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}' +
-      '.btn.alert::after{content:"";position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:#ef4444;border:2px solid #0b0b10}' +
+      '.btn.alert::after{content:"";position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:#ef4444;border:2px solid var(--launcher)}' +
 
       /* chat window */
-      '.box{position:fixed;bottom:96px;right:20px;width:380px;max-width:calc(100vw - 24px);height:600px;max-height:calc(100vh - 116px);background:radial-gradient(ellipse 120% 38% at 30% -4%,' + glow + ',transparent 72%),#08080c;color:#f1f0f7;border:1px solid #2a2a36;border-radius:28px;box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 50px ' + rgba(accent, 0.18) + ';display:none;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;z-index:2147483647}' +
+      '.box{position:fixed;bottom:96px;right:20px;width:380px;max-width:calc(100vw - 24px);height:600px;max-height:calc(100vh - 116px);background:radial-gradient(ellipse 120% 38% at 30% -4%,' + rgba(accent, light ? 0.16 : 0.45) + ',transparent 72%),var(--bg);color:var(--text);border:1px solid var(--border);border-radius:28px;box-shadow:' + T.shadow + ';display:none;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;z-index:2147483647;transition:width .2s ease,height .2s ease}' +
       '.box.open{display:flex;animation:pop .22s ease}' +
+      '.box.big{width:min(560px,calc(100vw - 24px));height:min(780px,calc(100vh - 116px))}' +
       '@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}' +
 
       /* header */
-      '.head{color:#fff;padding:16px 14px 10px 16px;display:flex;align-items:center;gap:12px;flex:0 0 auto}' +
+      '.head{color:var(--text);padding:16px 10px 10px 16px;display:flex;align-items:center;gap:10px;flex:0 0 auto}' +
       '.hav{position:relative;width:44px;height:44px;flex:0 0 auto}' +
-      '.hav .av{width:44px;height:44px;border:1px solid #33333f}' +
-      '.hav .on{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#34d399;border:2px solid #0b0b10}' +
+      '.hav .av{width:44px;height:44px;border:1px solid var(--border)}' +
+      '.hav .on{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#34d399;border:2px solid var(--bg)}' +
       '.ht{min-width:0;flex:1}' +
       '.tt{font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.st{font-size:12px;color:#c9c4d6;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.st{font-size:12px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
 
       /* avatars */
-      '.av{width:28px;height:28px;border-radius:50%;background:#0f0f16;color:' + accent + ';display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto;box-shadow:0 1px 6px rgba(0,0,0,.4)}' +
+      '.av{width:28px;height:28px;border-radius:50%;background:var(--av);color:' + accent + ';display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto;box-shadow:0 1px 6px rgba(0,0,0,.18)}' +
       '.av img{width:100%;height:100%;object-fit:cover;display:block}' +
       '.av svg{width:58%;height:58%}' +
-      '.av.us{background:#23232d;color:#b9b4cc;box-shadow:none}' +
+      '.av.us{background:var(--usav);color:var(--usavfg);box-shadow:none}' +
 
       /* messages */
       '.msgs{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px}' +
-      '.msgs::-webkit-scrollbar{width:5px}.msgs::-webkit-scrollbar-thumb{background:#3a3a48;border-radius:5px}' +
+      '.msgs::-webkit-scrollbar{width:5px}.msgs::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:5px}' +
       '.r{display:flex;align-items:flex-end;gap:8px}' +
       '.r.u{flex-direction:row-reverse}' +
       '.col{display:flex;flex-direction:column;gap:3px;max-width:80%;min-width:0}' +
+      '.box.big .col{max-width:86%}' +
       '.r.u .col{align-items:flex-end}' +
-      '.ts{font-size:10.5px;color:#6f6f86;padding:0 4px}' +
+      '.ts{font-size:10.5px;color:var(--ts);padding:0 4px}' +
       '.m{padding:11px 15px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}' +
       '.m a{color:inherit;text-decoration:underline;word-break:break-all}' +
-      '.m.u{background:' + grad + ';color:' + fg + ';border-radius:20px 20px 5px 20px;box-shadow:0 6px 20px ' + rgba(accent, 0.3) + '}' +
-      '.m.a{background:#1f1f27;color:#f1f0f7;border:1px solid #2c2c38;border-radius:20px 20px 20px 5px}' +
-      '.m.a a{color:' + accent + '}' +
-      '.m.agent{border-left:3px solid ' + accent + '}' +
-      '.m.notice{background:rgba(251,191,36,.12);color:#fcd34d;border:1px solid rgba(252,211,77,.35)}' +
-      '.m.e{align-self:stretch;background:rgba(239,68,68,.12);color:#fca5a5;border:1px solid rgba(252,165,165,.3);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:14px}' +
-      '.m.e button{border:1px solid #fca5a5;background:transparent;color:#fca5a5;border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px}' +
-      '.dot{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:#8d8aa0;animation:b 1.2s infinite}' +
+      '.m.u{background:' + grad + ';color:' + fg + ';border-radius:20px 20px 5px 20px;box-shadow:0 6px 20px ' + rgba(accent, 0.25) + '}' +
+      '.m.a{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px 20px 20px 5px}' +
+      '.m.a a{color:var(--accent)}' +
+      '.m.agent{border-left:3px solid var(--accent)}' +
+      '.m.notice{background:rgba(251,191,36,.14);color:var(--notefg);border:1px solid rgba(217,119,6,.35)}' +
+      '.m.e{align-self:stretch;background:rgba(239,68,68,.12);color:var(--errfg);border:1px solid rgba(239,68,68,.35);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:14px}' +
+      '.m.e button{border:1px solid var(--errfg);background:transparent;color:var(--errfg);border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px}' +
+      '.dot{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--muted);animation:b 1.2s infinite}' +
       '.dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}' +
       '@keyframes b{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}' +
 
       /* message actions */
       '.act{display:flex;gap:2px;margin-top:2px}' +
       '.ab{width:28px;height:28px}.ab svg{width:16px;height:16px}' +
-      '.ab.on{color:' + accent + '}' +
+      '.ab.on{color:var(--accent)}' +
       '.ab.rg{margin-left:auto}' +
 
-      /* quick reply cards */
-      '.chips{display:none;gap:10px;overflow-x:auto;padding:6px 14px 12px;flex:0 0 auto;scrollbar-width:none}' +
+      /* privacy line + suggested questions (compact pill buttons, wrap onto a few rows) */
+      '.priv{display:none;padding:0 18px 8px;font-size:11px;line-height:1.45;color:var(--muted);flex:0 0 auto}' +
+      '.priv.show{display:block}' +
+      '.chips{display:none;flex-wrap:wrap;gap:8px;overflow-y:auto;max-height:136px;padding:2px 14px 10px;flex:0 0 auto;scrollbar-width:none}' +
       '.chips::-webkit-scrollbar{display:none}' +
       '.chips.show{display:flex}' +
-      '.chip{flex:0 0 auto;width:122px;min-height:88px;border:1px solid #3a3a48;background:transparent;color:#f1f0f7;border-radius:20px;padding:12px;font-size:13px;font-weight:600;line-height:1.25;text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;transition:border-color .2s,box-shadow .2s,transform .15s}' +
-      '.chip:hover{border-color:' + accent + ';box-shadow:0 0 18px ' + rgba(accent, 0.3) + ';transform:translateY(-2px)}' +
-      '.chip svg{width:18px;height:18px;align-self:flex-end}' +
+      '.chip{flex:0 0 auto;max-width:100%;border:1px solid var(--border2);background:var(--field);color:var(--text);border-radius:18px;padding:8px 14px;font-size:13px;font-weight:500;line-height:1.3;text-align:left;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s}' +
+      '.chip:hover{border-color:var(--accent);box-shadow:0 0 0 3px ' + rgba(accent, 0.15) + ';transform:translateY(-1px)}' +
 
       /* input row */
-      '.inp{display:flex;align-items:center;gap:4px;margin:0 14px 10px;padding:5px 6px 5px 6px;border:1px solid #3a3a48;border-radius:30px;background:#0d0d13;flex:0 0 auto;transition:border-color .2s}' +
-      '.inp:focus-within{border-color:' + accent + '}' +
-      '.inp input{flex:1;min-width:0;border:0;background:transparent;padding:8px 0;font-size:14px;outline:none;font-family:inherit;color:#fff}' +
-      '.inp input::placeholder{color:#8d8aa0}' +
-      'button.send{display:none;width:38px;height:38px;border-radius:50%;border:0;background:' + grad + ';color:' + fg + ';align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;padding:0;box-shadow:0 4px 12px ' + rgba(accent, 0.4) + '}' +
+      '.inp{display:flex;align-items:center;gap:4px;margin:0 14px 10px;padding:5px 6px 5px 6px;border:1px solid var(--border2);border-radius:30px;background:var(--field);flex:0 0 auto;transition:border-color .2s}' +
+      '.inp:focus-within{border-color:var(--accent)}' +
+      '.inp input{flex:1;min-width:0;border:0;background:transparent;padding:8px 0;font-size:14px;outline:none;font-family:inherit;color:var(--text)}' +
+      '.inp input::placeholder{color:var(--muted)}' +
+      'button.send{display:none;width:38px;height:38px;border-radius:50%;border:0;background:' + grad + ';color:' + fg + ';align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;padding:0;box-shadow:0 4px 12px ' + rgba(accent, 0.35) + '}' +
       'button.send svg{width:18px;height:18px}' +
       'button.send:disabled{opacity:.45;cursor:default}' +
       '.inp.has button.send{display:flex}' +
       '.inp.has .mic:not(.live),.inp.has .wv{display:none}' +
-      '.mic.live{color:' + accent + ';background:' + rgba(accent, 0.18) + '}' +
-      '.pend{display:none;align-items:center;gap:6px;margin:0 14px 8px;padding:4px 6px 4px 12px;border:1px solid #3a3a48;border-radius:14px;background:#0d0d13;font-size:12.5px;color:#f1f0f7;flex:0 0 auto}' +
+      '.mic.live{color:var(--accent);background:' + rgba(accent, 0.18) + '}' +
+      '.pend{display:none;align-items:center;gap:6px;margin:0 14px 8px;padding:4px 6px 4px 12px;border:1px solid var(--border2);border-radius:14px;background:var(--field);font-size:12.5px;color:var(--text);flex:0 0 auto}' +
       '.pend.show{display:flex}' +
       '.pend span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.pend .ib{width:26px;height:26px}.pend .ib svg{width:15px;height:15px}' +
-      '.foot{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;color:#8d8aa0;padding:0 0 12px;flex:0 0 auto}' +
+      '.foot{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;color:var(--muted);padding:0 0 12px;flex:0 0 auto}' +
       '.foot i{width:8px;height:8px;border-radius:50%;background:#34d399;display:inline-block}' +
 
       /* lead form */
       '.lead{display:none;flex:1;flex-direction:column;gap:10px;padding:18px;overflow-y:auto}' +
       '.box.leadmode .lead{display:flex}' +
-      '.box.leadmode .msgs,.box.leadmode .chips,.box.leadmode .pend,.box.leadmode .inp,.box.leadmode .foot{display:none}' +
-      '.lead h3{margin:0;font-size:17px;color:#fff}' +
-      '.lead p{margin:0;font-size:12.5px;color:#a9a4bb;line-height:1.5}' +
-      '.lead label{font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px}' +
-      '.lead input{border:1px solid #3a3a48;border-radius:12px;padding:11px 13px;font-size:14px;outline:none;background:#0d0d13;color:#fff;font-family:inherit}' +
-      '.lead input:focus{border-color:' + accent + '}' +
-      '.lead .err{color:#fca5a5;font-size:12px;min-height:16px}' +
+      '.box.leadmode .msgs,.box.leadmode .chips,.box.leadmode .priv,.box.leadmode .pend,.box.leadmode .inp,.box.leadmode .foot{display:none}' +
+      '.lead h3{margin:0;font-size:17px;color:var(--text)}' +
+      '.lead p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}' +
+      '.lead label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}' +
+      '.lead input{border:1px solid var(--border2);border-radius:12px;padding:11px 13px;font-size:14px;outline:none;background:var(--field);color:var(--text);font-family:inherit}' +
+      '.lead input:focus{border-color:var(--accent)}' +
+      '.lead .err{color:var(--errfg);font-size:12px;min-height:16px}' +
       '.lead .go{border:0;border-radius:12px;padding:12px;background:' + grad + ';color:' + fg + ';font-weight:600;font-size:14px;cursor:pointer}' +
       '.lead .go:disabled{opacity:.6;cursor:default}' +
 
-      /* voice mode */
-      '.vo{display:none;position:absolute;inset:0;z-index:5;flex-direction:column;align-items:center;background:radial-gradient(ellipse 100% 45% at 50% 0%,' + rgba(accent, 0.35) + ',transparent 70%),#050508}' +
+      /* voice mode (always dark, so these variables are fixed) */
+      '.vo{--text:#f1f0f7;--icon:#d8d3e6;--hover:rgba(255,255,255,.12);--muted:#a9a4bb;display:none;position:absolute;inset:0;z-index:5;flex-direction:column;align-items:center;background:radial-gradient(ellipse 100% 45% at 50% 0%,' + rgba(accent, 0.35) + ',transparent 70%),#050508}' +
       '.vo.open{display:flex;animation:pop .22s ease}' +
       '.vtt{margin-top:24px;font-weight:600;font-size:15px;color:#fff}' +
       '.orb{margin-top:18px;width:230px;height:230px}' +
@@ -305,18 +329,25 @@
       '.vm.live{animation:pl 1.4s infinite}' +
       '@keyframes pl{50%{box-shadow:0 0 0 14px ' + rgba(accent, 0.15) + ',0 0 40px ' + glow + '}}' +
 
-      '.prods{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}' +
+      /* product cards: compact, square image, 2-line title, price */
+      '.prods{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;margin-left:36px;max-width:calc(100% - 36px);scrollbar-width:none}' +
       '.prods::-webkit-scrollbar{display:none}' +
-      '.pc{flex:0 0 150px;border:1px solid #2c2c38;background:#1f1f27;border-radius:16px;overflow:hidden;text-decoration:none;color:#f1f0f7;display:flex;flex-direction:column;transition:border-color .2s,transform .15s}' +
-      '.pc[href]:hover{border-color:' + accent + ';transform:translateY(-2px)}' +
-      '.pc img{width:100%;height:110px;object-fit:cover;display:block;background:#0f0f16}' +
-      '.pc .pt{padding:8px 10px 2px;font-size:12.5px;font-weight:600;line-height:1.3}' +
-      '.pc .pp{padding:0 10px 10px;font-size:12px;color:' + accent + '}' +
+      '.pc{flex:0 0 132px;border:1px solid var(--border);background:var(--surface);border-radius:14px;overflow:hidden;text-decoration:none;color:var(--text);display:flex;flex-direction:column;transition:border-color .2s,transform .15s}' +
+      '.pc[href]:hover{border-color:var(--accent);transform:translateY(-2px)}' +
+      '.pc .pi{width:100%;aspect-ratio:1/1;flex:0 0 auto;background:var(--img);overflow:hidden}' +
+      '.pc .pi img{width:100%;height:100%;object-fit:cover;display:block}' +
+      '.pc .pt{flex:0 0 auto;padding:8px 10px 2px;font-size:12.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+      '.pc .pp{flex:0 0 auto;padding:2px 10px 10px;font-size:12px;font-weight:600;color:var(--accent)}' +
+      '.box.big .pc{flex-basis:160px}' +
+
+      /* "Book a meeting" button */
       '.mt{display:flex;margin-left:36px}' +
-      '.mt a{display:inline-block;padding:10px 16px;border-radius:14px;background:' + grad + ';color:' + fg + ';font-weight:600;font-size:13.5px;text-decoration:none;box-shadow:0 6px 18px ' + rgba(accent, 0.3) + '}' +
+      '.mt a{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;background:' + grad + ';color:' + fg + ';font-weight:600;font-size:13.5px;text-decoration:none;box-shadow:0 6px 18px ' + rgba(accent, 0.3) + '}' +
+      '.mt a svg{width:16px;height:16px}' +
+
       '@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}' +
-      /* phones */
-      '@media (max-width:480px){.box{left:12px;right:12px;width:auto;max-width:none;bottom:92px;height:calc(100vh - 112px);max-height:none}.btn{right:14px;bottom:14px}}';
+      /* phones: full width, no expand button */
+      '@media (max-width:480px){.box,.box.big{left:12px;right:12px;width:auto;max-width:none;bottom:92px;height:calc(100vh - 112px);max-height:none}.btn{right:14px;bottom:14px}.xp{display:none!important}}';
 
     root.innerHTML =
       '<style>' + css + '</style>' +
@@ -326,7 +357,8 @@
           '<div class="hav"><i class="on"></i></div>' +
           '<div class="ht"><div class="tt"></div><div class="st"></div></div>' +
           '<button class="nw ib" aria-label="New chat" title="New chat"></button>' +
-          '<button class="x ib" aria-label="Close chat"></button>' +
+          '<button class="xp ib" aria-label="Expand chat" title="Expand"></button>' +
+          '<button class="x ib" aria-label="Minimize chat" title="Minimize"></button>' +
         '</div>' +
         '<div class="lead">' +
           '<h3>Before we start</h3>' +
@@ -338,9 +370,10 @@
           '<button class="go">Start chat</button>' +
         '</div>' +
         '<div class="msgs" aria-live="polite"></div>' +
+        '<div class="priv"></div>' +
         '<div class="chips"></div>' +
         '<div class="pend"></div>' +
-        '<div class="inp"><button class="at ib" aria-label="Attach a text file" title="Attach a text file (.txt, .md, .csv, .json)"></button><input class="mi" placeholder="Send message..." maxlength="2000" aria-label="Message"/><button class="mic ib" aria-label="Speak to type" title="Speak to type"></button><button class="wv ib" aria-label="Voice conversation" title="Voice conversation"></button><button class="send" aria-label="Send"></button><input class="fi" type="file" hidden accept=".txt,.md,.csv,.json,.log,text/plain,text/csv,application/json"/></div>' +
+        '<div class="inp"><button class="at ib" aria-label="Attach a text file" title="Attach a text file (.txt, .md, .csv, .json)"></button><input class="mi" maxlength="2000" aria-label="Message"/><button class="mic ib" aria-label="Speak to type" title="Speak to type"></button><button class="wv ib" aria-label="Voice conversation" title="Voice conversation"></button><button class="send" aria-label="Send"></button><input class="fi" type="file" hidden accept=".txt,.md,.csv,.json,.log,text/plain,text/csv,application/json"/></div>' +
         '<div class="foot"><i></i><span class="sx"></span></div>' +
         '<div class="vo">' +
           '<div class="vtt"></div>' +
@@ -357,6 +390,7 @@
     var btn = root.querySelector(".btn");
     var box = root.querySelector(".box");
     var msgs = root.querySelector(".msgs");
+    var privEl = root.querySelector(".priv");
     var chipsEl = root.querySelector(".chips");
     var inp = root.querySelector(".inp");
     var input = root.querySelector(".mi");
@@ -367,6 +401,7 @@
     var pend = root.querySelector(".pend");
     var fileIn = root.querySelector(".fi");
     var nwBtn = root.querySelector(".nw");
+    var xpBtn = root.querySelector(".xp");
     var closeBtn = root.querySelector(".x");
     var ln = root.querySelector(".ln");
     var le = root.querySelector(".le");
@@ -384,13 +419,16 @@
     root.querySelector(".st").textContent = subtitle;
     root.querySelector(".sx").textContent = statusText;
     root.querySelector(".vtt").textContent = title;
+    privEl.textContent = "Your messages are visible to " + title + " and its team.";
+    input.placeholder = placeholder;
     sendBtn.innerHTML = ICON_SEND;
     btn.innerHTML = ICON_STAR;
     micBtn.innerHTML = ico("mic");
     atBtn.innerHTML = ico("clip");
     wvBtn.innerHTML = ico("wave");
     nwBtn.innerHTML = ico("plus");
-    closeBtn.innerHTML = ico("x");
+    xpBtn.innerHTML = ico("expand");
+    closeBtn.innerHTML = ico("minus");
     vm.innerHTML = ico("mic");
     root.querySelector(".vr").innerHTML = ico("reset");
     root.querySelector(".vx").innerHTML = ico("x");
@@ -430,7 +468,17 @@
       bi.src = logoUrl;
     }
 
+    // Minimize: hides the chat window, the launcher button stays
     closeBtn.onclick = function () { try { if (dictating) dict.stop(); } catch (e) {} closeVoice(); box.classList.remove("open"); };
+
+    // Expand / shrink the chat window
+    xpBtn.onclick = function () {
+      var big = box.classList.toggle("big");
+      xpBtn.innerHTML = ico(big ? "shrink" : "expand");
+      xpBtn.setAttribute("aria-label", big ? "Shrink chat" : "Expand chat");
+      xpBtn.title = big ? "Shrink" : "Expand";
+      scrollDown();
+    };
 
     // ---------------------------------------------------------------------
     // Messages
@@ -570,6 +618,8 @@
       if (ts) col.insertBefore(bar, ts); else col.appendChild(bar);
     }
 
+    // Product cards: compact carousel under the welcome message.
+    // The image is cropped to a square, so square product photos look best.
     function addProducts() {
       var list = Array.isArray(cfg.products) ? cfg.products : [];
       if (!list.length) return;
@@ -579,7 +629,17 @@
         var a = document.createElement("a");
         a.className = "pc";
         if (/^https:\/\//i.test(p.productUrl || "")) { a.href = p.productUrl; a.target = "_blank"; a.rel = "noopener noreferrer"; }
-        if (/^https:\/\//i.test(p.imageUrl || "")) { var im = new Image(); im.alt = ""; im.src = p.imageUrl; a.appendChild(im); }
+        if (/^https:\/\//i.test(p.imageUrl || "")) {
+          var pic = document.createElement("div");
+          pic.className = "pi";
+          var im = new Image();
+          im.alt = "";
+          im.loading = "lazy";
+          im.onerror = function () { pic.remove(); }; // broken image: show the card without a picture
+          im.src = p.imageUrl;
+          pic.appendChild(im);
+          a.appendChild(pic);
+        }
         var t = document.createElement("div"); t.className = "pt"; t.textContent = String(p.title || "").slice(0, 80);
         a.appendChild(t);
         if (p.price) { var pp = document.createElement("div"); pp.className = "pp"; pp.textContent = String(p.price).slice(0, 30); a.appendChild(pp); }
@@ -589,22 +649,30 @@
       scrollDown();
     }
 
+    // "Book a meeting" button: shown only when the visitor asks for a call or demo,
+    // or when the assistant shares the meeting link in its reply.
     var MEET_RE = /\b(meeting|meet|call|demo|appointment|schedule|book|booking|consultation)\b/i;
+    var MEET_RE_HI = /\u092E\u0940\u091F\u093F\u0902\u0917|\u0915\u0949\u0932|\u0921\u0947\u092E\u094B/; // Hindi: meeting, call, demo
+    var meetEl = null;
     function addMeeting() {
       if (!/^https:\/\//i.test(cfg.meetingLink || "")) return;
+      if (meetEl && meetEl.parentNode) meetEl.remove(); // keep a single button, at the bottom
       var d = document.createElement("div");
       d.className = "mt";
       var a = document.createElement("a");
       a.href = cfg.meetingLink; a.target = "_blank"; a.rel = "noopener noreferrer";
-      a.textContent = "\uD83D\uDCC5 Book a meeting";
+      a.innerHTML = ico("cal");
+      var label = document.createElement("span");
+      label.textContent = "Book a meeting";
+      a.appendChild(label);
       d.appendChild(a);
       msgs.appendChild(d);
+      meetEl = d;
       scrollDown();
     }
 
     add(welcome, "a");
     addProducts();
-    addMeeting();
 
     // If the monthly AI replies are already used up, tell the visitor right away.
     // The input stays enabled on purpose: a conversation handled by a human team
@@ -612,26 +680,25 @@
     if (cfg.creditsExhausted === true) add(CREDITS_TEXT, "a notice");
 
     // ---------------------------------------------------------------------
-    // Quick reply cards (only before the first message)
+    // Suggested questions (pill buttons, only before the first message)
     // ---------------------------------------------------------------------
-    function hideChips() { chipsEl.classList.remove("show"); }
+    function hideChips() { chipsEl.classList.remove("show"); privEl.classList.remove("show"); }
+    function showChips() {
+      privEl.classList.add("show");
+      if (quick.length) chipsEl.classList.add("show");
+    }
     if (quick.length) {
       quick.forEach(function (q) {
         var b = document.createElement("button");
         b.type = "button";
         b.className = "chip";
-        var label = document.createElement("span");
-        label.textContent = q;
-        var arrow = document.createElement("span");
-        arrow.style.alignSelf = "flex-end";
-        arrow.innerHTML = ICON_ARROW;
-        b.appendChild(label);
-        b.appendChild(arrow);
+        b.textContent = q;
+        b.title = q;
         b.onclick = function () { send(q, false); };
         chipsEl.appendChild(b);
       });
-      chipsEl.classList.add("show");
     }
+    showChips();
 
     // -------------------------------------------------------------------------
     // HISTORY + TEAM REPLIES
@@ -773,12 +840,12 @@
       if (busy) return;
       if (synth) synth.cancel();
       state.conversationId = undefined; save();
-      seen = {}; lastRegen = null; lastUserText = "";
+      seen = {}; lastRegen = null; lastUserText = ""; meetEl = null;
       msgs.innerHTML = "";
       add(welcome, "a");
       addProducts();
       if (cfg.creditsExhausted === true) add(CREDITS_TEXT, "a notice");
-      if (quick.length) chipsEl.classList.add("show");
+      showChips();
     };
 
     // -------------------------------------------------------------------------
@@ -865,7 +932,12 @@
         if (handoff && !got) rowOf(bot).remove();
         if (!finished) throw new Error("The connection was interrupted. Please try again.");
         if (got) addActions(bot, true);
-        if (got && MEET_RE.test(text)) addMeeting();
+
+        // Meeting button: the visitor asked for a call/demo, or the reply contains the meeting link.
+        // "shown" is the visitor's own text (without any attached file content).
+        var probe = shown || text;
+        var linkShared = !!cfg.meetingLink && acc.indexOf(cfg.meetingLink) !== -1;
+        if (got && (MEET_RE.test(probe) || MEET_RE_HI.test(probe) || linkShared)) addMeeting();
       } catch (e) {
         acc = "";
         rowOf(bot).remove(); // remove the partial answer (the server did not save it either)
