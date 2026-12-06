@@ -34,12 +34,11 @@ export const CONTACT = {
 
 const messagesFor = (usd) =>
   Math.floor((usd * (1 - TARGET_MARGIN)) / COST_PER_REPLY_USD / ROUND_DOWN_TO) * ROUND_DOWN_TO;
-
 export const PLANS = [
   { id: "free", name: "Free", price: { USD: 0 }, messages: FREE_MESSAGES, trialDays: 7 },
-  { id: "starter", name: "Starter", price: { USD: 15 }, messages: messagesFor(15) },
-  { id: "growth", name: "Growth", price: { USD: 40 }, messages: messagesFor(40) },
-  { id: "scale", name: "Scale", price: { USD: 99 }, messages: messagesFor(99) },
+  { id: "starter", name: "Starter", price: { USD: 20 }, messages: 500 },
+  { id: "growth", name: "Growth", price: { USD: 35 }, messages: 1500 },
+  { id: "scale", name: "Scale", price: { USD: 70 }, messages: 4000 },
   { id: "enterprise", name: "Enterprise", custom: true },
 ];
 
