@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VISITOR_DAILY_LIMIT = 20;
+const VISITOR_DAILY_LIMIT = 50;
 const BOT_DAILY_LIMIT = 500;
 const HISTORY_LIMIT = 20;
 const HUMAN_ACTIVE_MINUTES = 15;
