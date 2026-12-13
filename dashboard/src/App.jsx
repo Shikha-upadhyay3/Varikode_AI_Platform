@@ -1034,7 +1034,7 @@ function EmbedCenter({ organization }) {
 
   function makeSnippet(bot, publicKey) {
     // Always use the public (live) dashboard address, even when the code is copied from localhost
-    const PRODUCTION_APP_URL = "https://varikode-ai-platform-cia6.vercel.app";
+    const PRODUCTION_APP_URL = "https://ai.varikode.com";
     const appBase = ["localhost", "127.0.0.1"].includes(window.location.hostname)
       ? PRODUCTION_APP_URL
       : window.location.origin;
