@@ -38,7 +38,7 @@ export async function handleUpgrade(plan) {
     const checkout = new window.Razorpay({
       key,
       subscription_id: data.subscriptionId,
-      name: "Varikode.ai",
+      name: "Varikode AI Chatbot",
       description: `${plan} plan (monthly auto-renewal)`,
 
       handler: async (response) => {
