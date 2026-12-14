@@ -1,0 +1,33 @@
+.vf-grid article.su { padding: 26px 22px 22px; text-align: left; }
+.su-top { display: flex; gap: 18px; min-height: 110px; }
+.su-icon { display: grid; place-items: center; flex: none; width: 70px; height: 70px; border-radius: 50%; background: #e4dcff; font-size: 30px; }
+.su h3 { margin: 0 0 8px; font-size: 22px; color: #15103f; }
+.su p { margin: 0; line-height: 1.6; }
+.su-art { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 360px; margin-top: 18px; padding: 30px 40px 20px; border-radius: 22px; background: linear-gradient(135deg, #dccbff, #b9a8ff); }
+.su-code { width: 100%; padding: 14px; border-radius: 14px 14px 0 0; background: #17123a; }
+.su-code code { display: block; padding: 10px; border-radius: 8px; background: #2a2458; color: #fff; font-size: 12px; overflow-wrap: anywhere; }
+.su-dots { display: flex; gap: 7px; margin-bottom: 10px; }
+.su-dots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+.su-dots i:nth-child(2) { background: #febc2e; }
+.su-dots i:nth-child(3) { background: #28c840; }
+.su-page { display: flex; align-items: center; gap: 18px; width: 100%; padding: 22px; border-radius: 0 0 14px 14px; background: #fff; }
+.su-page strong { font-size: 52px; color: #6d4aff; }
+.su-page div { flex: 1; }
+.su-page div i { display: block; height: 12px; margin: 10px 0; border-radius: 8px; background: #e9e4ff; }
+.su-page b { padding: 18px; border-radius: 10px; background: #efebff; font-size: 28px; }
+.su-chip { position: absolute; padding: 12px 14px; border-radius: 14px; background: #fff; font-weight: 700; font-size: 13px; box-shadow: 0 10px 24px rgba(50, 30, 130, 0.25); }
+.su-chip.left { left: 10px; top: 120px; transform: rotate(-8deg); }
+.su-chip.right { right: 10px; top: 80px; transform: rotate(8deg); }
+.su-tiles { display: flex; gap: 14px; align-self: flex-end; }
+.su-tiles span { width: 110px; padding: 14px 8px; border-radius: 16px; background: #fff; text-align: center; font-weight: 700; font-size: 14px; transform: rotate(-6deg); box-shadow: 0 10px 24px rgba(50, 30, 130, 0.2); }
+.su-tiles span + span { transform: rotate(9deg); }
+.su-bot { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 30px; }
+.su-bot > span { font-size: 90px; }
+.su-bot p { flex: 1; padding: 18px; border-radius: 16px; background: #fff; font-size: 14px; }
+.su-btn { margin-top: auto; padding: 14px 34px; border: 0; border-radius: 40px; background: linear-gradient(90deg, #7a4dff, #4a24d6); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+
+@media (max-width: 600px) {
+  .su-top { flex-direction: column; }
+  .su-art { padding: 20px 14px; }
+  .su-chip { display: none; }
+}
