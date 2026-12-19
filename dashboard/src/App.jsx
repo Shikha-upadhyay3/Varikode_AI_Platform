@@ -14,6 +14,7 @@ import PricingPage from "./components/billing/PricingPage";
 import { getPlan } from "./config/plans";
 import CreditsBanner from "./CreditsBanner";
 import ChatbotExtras from "./ChatbotExtras";
+import AdminPage, { checkIsAdmin } from "./AdminPage";
 
 function Icon({ name, size = 18 }) {
   const paths = {
@@ -106,7 +107,7 @@ function useWorkspaceMembership() {
     async function loadOrganization() {
       const { data, error: loadError } = await supabase
         .from("memberships")
-        .select("role, organizations(id, name)")
+        .select("role, organizations(id, name, plan, message_limit, subscription_status, trial_ends_at)")
         .eq("user_id", userId)
         .order("created_at", { ascending: true })
         .limit(1);
@@ -543,6 +544,17 @@ function Sidebar({ active, setActive, open, close }) {
   const { user, signOut } = useAuth();
   const displayName = getDisplayName(user);
 
+    const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    checkIsAdmin().then((v) => {
+      if (!cancelled) setIsAdmin(v);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
   /* ---------- Profile popup (Log out) ---------- */
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
@@ -594,7 +606,7 @@ function Sidebar({ active, setActive, open, close }) {
     } else {
       const { data: createdOrganization, error: fetchError } = await supabase
         .from("organizations")
-        .select("id, name, plan, subscription_end_date")
+        .select("id, name, plan, message_limit, subscription_status, trial_ends_at")
         .eq("id", organizationId)
         .single();
 
@@ -647,6 +659,7 @@ function Sidebar({ active, setActive, open, close }) {
     { id: "Embed center", icon: "code" },
     { id: "Leads", label: "Chat list", icon: "chat" },
   ];
+    if (isAdmin) links.push({ id: "Admin", label: "Admin", icon: "spark" });
 
   return (
     <>
@@ -1034,7 +1047,7 @@ function EmbedCenter({ organization }) {
 
   function makeSnippet(bot, publicKey) {
     // Always use the public (live) dashboard address, even when the code is copied from localhost
-    const PRODUCTION_APP_URL = "https://ai.varikode.com";
+    const PRODUCTION_APP_URL = "https://app.varikode.com";
     const appBase = ["localhost", "127.0.0.1"].includes(window.location.hostname)
       ? PRODUCTION_APP_URL
       : window.location.origin;
@@ -2597,6 +2610,7 @@ export default function App() {
         {active === "Assistant settings" && <AssistantSettings assistant={assistant} onSave={saveAssistant} />}
         {active === "Knowledge sources" && <KnowledgeSourcesPage />}
         {active === "Chatbot setup" && <ChatbotSetupPage />}
+                {active === "Admin" && <AdminPage />}
         {active === "Pricing" && (
           <>
             <Topbar title="Pricing" />
@@ -2618,7 +2632,7 @@ export default function App() {
 />
           </>
         )}
-        {active !== "Chatbots" && active !== "Knowledge sources" && active !== "Chatbot setup" && active !== "Chats" && active !== "Leads" && active !== "Assistant settings" && active !== "Pricing" && <Overview active={active} setActive={setActive} />}
+        {active !== "Chatbots" && active !== "Knowledge sources" && active !== "Chatbot setup" && active !== "Chats" && active !== "Leads" && active !== "Assistant settings" && active !== "Pricing" && active !== "Admin" && <Overview active={active} setActive={setActive} />}
 
       </div>
       {active !== "Pricing" && (
